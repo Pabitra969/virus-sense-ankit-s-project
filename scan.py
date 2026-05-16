@@ -1,4 +1,5 @@
 # scan.py
+from __future__ import annotations
 """
 DB-backed scan helpers for VirusLens.
 

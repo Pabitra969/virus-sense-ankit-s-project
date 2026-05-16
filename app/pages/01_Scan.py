@@ -11,12 +11,12 @@ if str(ROOT) not in sys.path:
 # app/pages/01_Scan.py
 import io
 import json
+import hashlib
 import streamlit as st
 
 from app.utils.ui import setup_page, apply_theme
 from app.utils.paths import ensure_dirs
-from app.utils.engines import aggregate_scan, detect_ioc_type, sha256_file
-from app.utils.virustotal import file_hash_sha256  # if you prefer the older helper
+from app.utils.engines import aggregate_scan, detect_ioc_type
 from app.utils.secrets import get_vt_api_key
 from scan import record_search, init_db, get_db_path
 
@@ -375,17 +375,14 @@ if btn_url and url:
 if btn_file and up is not None:
     with st.spinner("Hashing and checking file…"):
         try:
-            # Save to temp buffer and hash
-            b = up.read()
-            h = file_hash_sha256  # keep compatibility with your existing helper
-            sha = h(io.BytesIO(b)) if callable(h) and h.__code__.co_argcount == 1 else None
-            # if the older helper expects a path, compute here quickly
-            if sha is None:
-                import hashlib
-                hh = hashlib.sha256(); hh.update(b); sha = hh.hexdigest()
+            file_bytes = up.read()
+            if not file_bytes:
+                raise ValueError("Uploaded file is empty.")
+            sha256 = hashlib.sha256()
+            sha256.update(file_bytes)
+            sha = sha256.hexdigest()
             res = aggregate_scan(sha, "hash")
             render_result(res)
-            # Save scan result to database (use filename or hash as input)
             input_value = f"{up.name} (SHA256: {sha})" if up.name else f"SHA256: {sha}"
             scan_id = save_scan_result(res, input_value)
             if scan_id:

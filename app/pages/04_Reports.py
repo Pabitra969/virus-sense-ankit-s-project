@@ -83,18 +83,23 @@ def get_db_path() -> Path:
       5. app subfolder ./app/viruslens.db
     Returns a Path (may not exist).
     """
-    # 1) st.secrets if available (guarded)
+    # 1) st.secrets if available (guarded, and only if a secrets file exists)
     secret_path = None
-    try:
-        if hasattr(st, "secrets") and st.secrets:
-            # st.secrets may be a SecretsSingleton or dict-like
-            try:
-                secret_path = st.secrets.get("VL_DB_FILE")
-            except Exception:
-                # fallback - try attribute-like access
-                secret_path = None
-    except Exception:
-        secret_path = None
+    secrets_files = [
+        Path.home() / ".streamlit" / "secrets.toml",
+        Path.cwd() / ".streamlit" / "secrets.toml",
+    ]
+    has_secrets_file = any(p.exists() for p in secrets_files)
+    if has_secrets_file:
+        try:
+            secrets_obj = getattr(st, "secrets", None)
+            if secrets_obj:
+                try:
+                    secret_path = secrets_obj.get("VL_DB_FILE")
+                except Exception:
+                    secret_path = None
+        except Exception:
+            secret_path = None
 
     # 2) environment variable
     env_path = os.environ.get("VL_DB_FILE")
